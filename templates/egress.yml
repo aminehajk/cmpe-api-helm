@@ -1,0 +1,45 @@
+---
+# This egress rule is required to allow the webservice
+# to contact the Single-Sign-On (SSON), to authenticate users
+apiVersion: rocp.e-i.com/v1
+kind: EgressConfig
+metadata:
+  name: "{{.Values.name}}-egress"
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade  
+  labels:
+    app: "{{.Values.name}}-egress"
+    revision: "{{.Release.Revision}}"
+spec:
+  dnsNames:
+  - webs-{{ (include "webfarm-cluster" .) | lower }}.cm-cic.fr  # SSON
+  # Specific target define specifically by region/stage
+  - {{ include "repo-url" . }}
+  - {{ include "vault-url" . }}
+  - {{ include "rhsso-url" . }}
+  - {{ include "rhbk-url" . }}
+  - {{ include "database-server-name" . }}
+  - {{ include "astro-url" . }}
+  # CMPE Proxy target, define depending on stage
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.sdev.url }}"
+  {{ if eq .Values.global.EI.cluster.staging "SIT" -}}
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.ssit.url }}"
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.dsit.url }}"
+  {{ else if eq .Values.global.EI.cluster.staging "UAT" -}}
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.ssit.url }}"
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.dsit.url }}"
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.suat.url }}"
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.duat.url }}"
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.luat.url }}"
+  {{ else if eq .Values.global.EI.cluster.staging "PRD" -}}
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.ssit.url }}"
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.dsit.url }}"
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.suat.url }}"
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.duat.url }}"
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.luat.url }}"
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.sprd.url }}"
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.lprd.url }}"
+  - "{{ .Values.global.r_cmpe.cmpe.proxy.dprd.url }}"
+  {{ end -}}
+  services:
+  - vault

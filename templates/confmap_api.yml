@@ -1,0 +1,14 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: "{{.Values.name}}-env-confmap"
+data:
+  LOG_LEVEL: "{{ .Values.global.r_cmpe.cmpe.api.log_level }}"
+  JSON_LOGS: "{{ if .Values.global.r_cmpe.cmpe.api.serialize_logs }}true{{ else }}false{{ end }}"
+  TZ: "{{ .Values.global.r_cmpe.cmpe.timezone }}"
+  .env: |
+    {{- include "api-env" . | nindent 4 }}
+  terraform.json: |
+    {{- include "terraform-config" . | nindent 4 }}
+...

@@ -1,0 +1,189 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: "{{.Values.name}}-api"
+  labels:
+    app: "{{.Values.name}}-api"
+spec:
+  replicas: {{ if eq .Values.global.EI.cluster.staging "SIT" }}1{{ else }}{{.Values.global.r_cmpe.cmpe.api.minreplicas}}{{ end }}
+  selector:
+    matchLabels:
+      app: "{{.Values.name}}-api"
+  strategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        force-redeploy: "{{ now | unixEpoch }}"
+        api-env.config/hash: {{ include "api-env" . | sha256sum }}
+      labels:
+        app: "{{.Values.name}}-api"
+    spec:
+      restartPolicy: Always
+      affinity:
+        podAntiAffinity: 
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values: 
+                      - "{{.Values.name}}-api"
+      serviceAccountName: "{{.Values.name}}-sa"
+      initContainers:
+        - name: init-config
+          image: external-docker-redhat.repos.cm-cic.fr/ubi9/ubi-minimal:latest
+          imagePullPolicy: Always
+          env: 
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{.Values.name}}-db
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{.Values.name}}-db
+                  key: password
+            - name: DB_DIALECT
+              value: "{{ .Values.global.r_cmpe.cmpe.database.dialect | default "mssql+pyodbc" }}"
+            - name: DB_DRIVER
+              value: "{{ .Values.global.r_cmpe.cmpe.database.driver | default "ODBC Driver 18 for SQL Server" }}"
+            - name: DB_HOST
+              value: "{{ include "database-server-name" . }}"
+            - name: DB_PORT
+              value: "{{ include "database-server-port" . }}"
+            - name: DB_DATABASE
+              value: "{{ include "database-name" . }}"
+            - name: REPO_APP_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{.Values.name}}-repo-apigw
+                  key: app_id
+            - name: REPO_APP_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{.Values.name}}-repo-apigw
+                  key: app_key
+            - name: REPO_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{.Values.name}}-repo
+                  key: repo-api-token-{{ include "region-stage" .}}
+          command:
+            - /bin/bash
+            - -c
+            - |
+              cp -rv /mnt/config/. /tmp/config
+              echo
+              echo "Replace '.env' content"
+              sed --in-place --expression "s/\${DATABASE_USER}/$DB_USERNAME/g" /tmp/config/.env
+              sed --in-place --expression "s/\${DATABASE_PASSWORD}/$DB_PASSWORD/g" /tmp/config/.env
+              sed --in-place --expression "s/\${REPO_APP_ID}/$REPO_APP_ID/g" /tmp/config/.env
+              sed --in-place --expression "s/\${REPO_APP_KEY}/$REPO_APP_KEY/g" /tmp/config/.env
+              sed --in-place --expression "s/\${REPO_API_TOKEN}/$REPO_API_TOKEN/g" /tmp/config/.env
+              echo
+              echo "Print '.env' content"
+              cat /tmp/config/.env
+              echo
+          volumeMounts:
+            - name: api-config
+              mountPath: /mnt/config
+            - name: api-config-tmp
+              mountPath: /tmp/config
+
+      containers:
+      - name: "{{.Values.name}}-api"
+        image: "internal-docker-{{.Values.global.EI.cluster.staging | lower}}.repos.cm-cic.fr/{{.Values.global.r_cmpe.cmpe.api.image}}:{{.Values.global.r_cmpe.cmpe.api.version}}"
+        imagePullPolicy: Always
+        ports:
+        - name: metrics
+          containerPort: 8080
+        env:
+        - name: TZ
+          valueFrom:
+            configMapKeyRef:
+              name: "{{.Values.name}}-env-confmap"
+              key: "TZ"
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: "{{.Values.name}}-env-confmap"
+              key: "LOG_LEVEL"
+        - name: JSON_LOGS
+          valueFrom:
+            configMapKeyRef:
+              name: "{{.Values.name}}-env-confmap"
+              key: "JSON_LOGS"
+        - name: REQUESTS_CA_BUNDLE
+          value: /etc/pki/tls/certs/ca-bundle.crt
+        - name: ENV_FILE
+          value: "{{ .Values.global.r_cmpe.cmpe.api.env_file }}"
+        - name: CONFIG_PATH
+          value: "{{ .Values.global.r_cmpe.cmpe.api.config_path }}"
+        - name: ARTIFACT_BASE_PATH
+          value: "{{ .Values.global.r_cmpe.cmpe.api.artifact_base_path }}"
+
+        # see probes documentation/best-practices here:
+        # https://pages-si.cloud.cm-cic.fr/cmaf/ei/h000/h200/h230/pytb/docs/guide/best_practices/#probes
+        # update the settings values to fit your use-case!
+        startupProbe:
+          httpGet:
+            path: /docs
+            port: 8080
+          initialDelaySeconds: 3
+          periodSeconds: 10
+          timeoutSeconds: 1
+          failureThreshold: 5
+
+        readinessProbe:
+          httpGet:
+            path: /docs
+            port: 8080
+          initialDelaySeconds: 15
+          periodSeconds: 30
+          timeoutSeconds: 1
+          failureThreshold: 1
+
+        livenessProbe:
+          httpGet:
+            path: /status/
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 30
+          timeoutSeconds: 1
+          failureThreshold: 2
+
+        # see documentation on resources limits
+        # https://pages-si.cloud.cm-cic.fr/cmaf/ei/3000/3p00/3p20/cake/welcome-kit/en/caas/checklist/#ressource-limits
+        # update the settings values to fit your use-case!
+        resources:
+          limits:
+            cpu: 1000m
+            memory: 1000Mi
+          requests:
+            cpu: 100m
+            memory: 300Mi
+        volumeMounts:
+          - name: api-config-tmp
+            mountPath: {{ .Values.global.r_cmpe.cmpe.api.config_path }}
+            readOnly: true
+          - name: api-artifact-tmp-storage
+            mountPath: "{{ .Values.global.r_cmpe.cmpe.api.artifact_base_path }}"
+      
+      volumes:
+        #config with all urls and secrets needed
+        - name: api-config
+          configMap:
+            name: "{{.Values.name}}-env-confmap"
+        # temp directory to hold api config
+        - name: api-config-tmp
+          emptyDir: {}
+        - name: api-artifact-tmp-storage
+          persistentVolumeClaim:
+            claimName: {{.Values.name}}-artifact-pvc-api
+...

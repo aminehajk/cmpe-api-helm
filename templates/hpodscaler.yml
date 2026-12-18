@@ -1,0 +1,14 @@
+---
+apiVersion: autoscaling/v1
+kind: HorizontalPodAutoscaler
+metadata:
+  name: "{{.Values.name}}-autoscaler-api"
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: "{{.Values.name}}-api"
+  minReplicas: {{.Values.global.r_cmpe.cmpe.api.minreplicas}}
+  maxReplicas: {{.Values.global.r_cmpe.cmpe.api.maxreplicas}}
+  targetCPUUtilizationPercentage: 75
+...

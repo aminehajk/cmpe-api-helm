@@ -1,0 +1,11 @@
+{
+    "SDEV": {"URL": "https://{{ .Values.global.r_cmpe.cmpe.proxy.sdev.url }}/api/" },
+    "SSIT": {"URL": "https://{{ .Values.global.r_cmpe.cmpe.proxy.ssit.url }}/api/" },
+    "DSIT": {"URL": "https://{{ .Values.global.r_cmpe.cmpe.proxy.dsit.url }}/api/" },
+    "SUAT": {"URL": "https://{{ .Values.global.r_cmpe.cmpe.proxy.suat.url }}/api/" },
+    "DUAT": {"URL": "https://{{ .Values.global.r_cmpe.cmpe.proxy.duat.url }}/api/" },
+    "LUAT": {"URL": "https://{{ .Values.global.r_cmpe.cmpe.proxy.luat.url }}/api/" },
+    "SPRD": {"URL": "https://{{ .Values.global.r_cmpe.cmpe.proxy.sprd.url }}/api/" },
+    "LPRD": {"URL": "https://{{ .Values.global.r_cmpe.cmpe.proxy.lprd.url }}/api/" },
+    "DPRD": {"URL": "https://{{ .Values.global.r_cmpe.cmpe.proxy.dprd.url }}/api/" }
+}

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: "{{.Values.name}}-artifact-pvc-api"
+  labels:
+    app: "{{.Values.name}}-artifact-pvc-api"
+spec:
+  accessModes:
+    - ReadWriteMany
+  volumeMode: Filesystem
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: "cephfs-rep3"

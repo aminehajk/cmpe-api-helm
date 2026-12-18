@@ -1,0 +1,106 @@
+name: "cmpe"
+namespace: "r-cmpe"
+
+global:
+  r_cmpe:
+    cmpe:
+      timezone: "Europe/Paris"
+      api:
+        port: 8080
+        image: "cmpe-api"
+        version: 0.4.8
+        #version: 0.4.5-enh-417-manage-re.2026-06-22-123920.h85ce636a #0.4.5-fix-416-allowed.2026-06-17-142611.h32759588
+        registry: "prd"
+        minreplicas: 1
+        maxreplicas: 1
+        log_level: debug
+        serialize_logs: false
+        expose_public_route: true
+        config_path: "/config"
+        env_file: ".env"
+        requests_cert: "/etc/pki/tls/certs/ca-bundle.crt"
+        artifact_base_path: "/volumes/artifacts"
+      database:
+        name:
+          dsit: CMPE_MAIN_NI
+          duat: CMPE_MAIN_DB
+          sprd: CMPE_MAIN_SI
+          dprd: CMPE_MAIN_SI
+        host:
+          dsit: "qclnisqlag601.cm-cic.fr"
+          duat: "qcldbsqlag603.cm-cic.fr"
+          sprd: "qclsisqlag601.cm-cic.fr"
+          dprd: "qclsisqlag601.cm-cic.fr"
+        port: 
+          dsit: 2201
+          duat: 2201
+          sprd: 2201
+          dprd: 2201
+        dialect: "mssql+pyodbc"
+        driver: "ODBC Driver 18 for SQL Server"
+        reset_db: false
+      vault:
+        dev:
+          url: "vault-app-t-3p30.apps.sdev-0sr01c-000.cloud.cm-cic.fr"
+          port: 443
+      astro:
+        usn: v1.search-astro.api.str5
+      proxy:
+        sdev:
+          url: "cmpe-proxy-sdev.cloud.cm-cic.fr"
+        ssit:
+          url: "cmpe-proxy-ssit.cloud.cm-cic.fr"
+        dsit:
+          url: "cmpe-proxy-dsit.cloud.cm-cic.fr"
+        suat:
+          url: "cmpe-proxy-suat.cloud.cm-cic.fr"
+        duat:
+          url: "cmpe-proxy-duat.cloud.cm-cic.fr"
+        luat:
+          url: "cmpe-proxy-luat.cloud.cm-cic.fr"
+        sprd:
+          url: "cmpe-proxy-sprd.cloud.cm-cic.fr"
+        lprd:
+          url: "cmpe-proxy-lprd.cloud.cm-cic.fr"
+        dprd:
+          url: "cmpe-proxy-dprd.cloud.cm-cic.fr"
+case_esa: 
+  services:
+    vault:
+      dsit:
+        enable: true
+      duat:
+        enable: true
+      sprd:
+        enable: true
+      dprd:
+        enable: true
+      
+  # EI:
+  #  cluster:
+  #     datacenter: "SXB,DIJ"
+  #     staging: "DEV" 
+  #     circuit: "short"
+  #     apps:
+  #       host: "apps.sdev-0sr01c-000.cloud.cm-cic.fr"
+  #     api:
+  #       host: "apps.sdev-0sr01c-000.cloud.cm-cic.fr"
+  #     host: "sdev-0sr01c-000.cloud.cm-cic.fr"
+  # EI:
+  #  cluster:
+  #     datacenter: "SXB,DIJ"
+  #     staging: "SIT"
+  #     circuit: "short"
+  #     apps:
+  #       host: "apps.ssit-0it11c-000.cloud.cm-cic.fr"
+  #     api:
+  #       host: "api.ssit-0it11c-000.cloud.cm-cic.fr"
+  #     host: "ssit-0it11c-000.cloud.cm-cic.fr"
+  # CD:
+  #   Sites: "ni"
+    # Mesh:
+    #   Name: "d-itt"
+      # gateway: d-itt/wildcard
+
+# Release:
+#    Namespace: t-3p30

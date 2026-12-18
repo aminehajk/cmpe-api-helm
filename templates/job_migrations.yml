@@ -1,0 +1,64 @@
+{{- if eq (include "apply_migrations" .) "true" }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: "{{.Values.name}}-migrations-job"
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade  # Runs before API deployment
+spec:
+  ttlSecondsAfterFinished: 300  # delay before deleting the job (you have 5m to check the logs)
+  activeDeadlineSeconds: 300
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: alembic-migrate
+          image: "internal-docker-{{.Values.global.EI.cluster.staging | lower}}.repos.cm-cic.fr/{{.Values.global.r_cmpe.cmpe.api.image}}:{{.Values.global.r_cmpe.cmpe.api.version}}"
+          workingDir: "/tmp"  # Make sure `alembic.ini` and `alembic/versions` are in `/app`
+          env:
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{.Values.name}}-db-conn
+                  key: dbconn
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{.Values.name}}-db-migration
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{.Values.name}}-db-migration
+                  key: password
+            - name: DB_DIALECT
+              value: "{{ .Values.global.r_cmpe.cmpe.database.dialect | default "mssql+pyodbc" }}"
+            - name: DB_DRIVER
+              value: "{{ .Values.global.r_cmpe.cmpe.database.driver | default "ODBC Driver 18 for SQL Server" }}"
+            - name: DB_HOST
+              value: "{{ include "database-server-name" . }}"
+            - name: DB_PORT
+              value: "{{ include "database-server-port" . }}"
+            - name: DB_DATABASE
+              value: "{{ include "database-name" . }}"
+            - name: RESET_DB
+              value: "{{ .Values.global.r_cmpe.cmpe.database.reset_db | default "false" }}"
+          command:
+            - /bin/bash
+            - -c
+            - |
+              echo "DB_URL = $DB_URL"
+              echo "RESET_DB = $RESET_DB"
+
+              if [ "$RESET_DB" = "true" ]; then
+                echo "Resetting database ..."
+                alembic downgrade base  # Supprime toutes les migrations
+                echo "Database reset complete."
+              fi
+
+              echo "Listing the contents of /tmp/alembic/versions"
+              ls -l /tmp/alembic  # Afficher le contenu du dossier alembic
+              echo "Running Alembic migrations"
+              alembic upgrade head
+{{- end }}

@@ -1,0 +1,21 @@
+{{ if .Values.global.r_cmpe.cmpe.api.expose_public_route }}
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: "{{.Values.name}}-api-hostname"
+  annotations:
+    haproxy.router.openshift.io/timeout: 180s
+spec:
+  host: {{ include "api-hostname" . }}
+  to:
+    kind: Service
+    name: "{{.Values.name}}-svc-api"
+    weight: 100
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+  port:
+    targetPort: {{ .Values.global.r_cmpe.cmpe.api.port }}
+...
+{{ end }}

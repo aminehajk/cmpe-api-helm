@@ -1,0 +1,21 @@
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: "{{ .Values.name }}-test-job"
+  annotations:
+    "helm.sh/hook": test
+spec:
+  ttlSecondsAfterFinished: 300  # delay before deleting the job (you have 5m to check the logs)
+  backoffLimit: 3  # number of retries of the test
+  template:
+    metadata:
+      name: "{{ .Values.name }}-test-alive"
+    spec:
+      containers:
+      - name: "{{ .Values.name }}-test-alive-container"
+        image: cloud-docker-prd.repos.cm-cic.fr/r-unxk/rhel7:1.0.3
+        command: [bash]
+        args: ["-c", "sleep 5; curl '{{.Values.name}}-svc-api:8080/alive'"]
+      restartPolicy: Never
+...
